@@ -11,8 +11,10 @@ The master broadcasts a tiny packet containing state information/meta-data. Each
 - fixed BPM (128), and each track must start on the downbeat. 
 - playback quantized to local grid (for clean/smooth sounding mixes)
 - tracks must be 48 kHz WAV 
+- max 10 songs with avg file name sizes (networking byte size limit for syncing tracklists in 1 message)
 - linux and macOS only.  
 
 ## Notes 
 - used miniaudio to process audio https://miniaud.io/docs/examples/simple_mixing.html was helpful
 - used ncurses for simple tui
+- used https://beej.us/guide/bgnet/pdf/bgnet_usl_c_2.pdf for re-learning how to write application level networking code. copied a good chunk from there to modify for my use cases. 

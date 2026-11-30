@@ -21,6 +21,6 @@ public:
     Tui& operator=(Tui&& x) noexcept = delete;
 
     void redraw_ui(const Playback& playback);    
-    void get_key(Playback& playback);
+    int get_key(Playback& playback);
     void draw_deck(WINDOW *win, int deck_index, const Playback& playback);
 };

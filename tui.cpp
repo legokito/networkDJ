@@ -9,7 +9,7 @@ Tui::Tui() {
     initscr();
     cbreak(); /* directly pass user input, except control characters (e.g. ctrl-C, ctrl-Z) */
     noecho(); /* don't echo chars back to user */
-    timeout(33); /* 30 FPS */
+    timeout(0); 
     keypad(stdscr, TRUE); /* enable arrow keys */
 
     getmaxyx(stdscr, row_, col_);	
@@ -107,11 +107,11 @@ void Tui::draw_deck(WINDOW *win, int deck_index, const Playback& playback) {
     }
 }
 
-void Tui::get_key(Playback& playback) {
+int Tui::get_key(Playback& playback) {
 
     int ch = getch(); 
     if (ch == ERR) {
-        return;
+        return -1;
     }
 
     /* resize redraws */

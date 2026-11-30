@@ -1,5 +1,6 @@
 #include "third_party/miniaudio.h"
 #include "headers/tui.hh"
+#include "headers/networking.hh"
 #include "headers/deck.hh"
 #include "headers/playback.hh"
 #include <ncurses.h>
@@ -9,7 +10,6 @@
 #include <vector>
 #include <filesystem>
 #include <iostream>
- 
 
 #define SAMPLE_FORMAT   ma_format_f32
 #define CHANNEL_COUNT   2
@@ -19,11 +19,6 @@ namespace fs = std::filesystem;
 
 void data_callback(ma_device* pDevice, void* pOutput, const void* pInput, ma_uint32 frameCount)
 {
-    // In playback mode copy data to pOutput. In capture mode read data from pInput. In full-duplex mode, both
-    // pOutput and pInput will be valid and you can move data from pInput into pOutput. Never process more than
-    // frameCount frames.
-
-
     auto pb = static_cast<Playback*>(pDevice->pUserData);
     float* pOutputF32 = static_cast<float*>(pOutput);
 
@@ -32,17 +27,27 @@ void data_callback(ma_device* pDevice, void* pOutput, const void* pInput, ma_uin
 
 int main(int argc, char* argv[])
 {
-    const fs::path song_folder("./songs");
-
-    /* invalid folder - quit */
-    if (!fs::exists(song_folder) || !fs::is_directory(song_folder)) {
-        std::cerr << "invalid folder";
-        return 1;
+    /* determine role */
+    Networking networking;
+    int status = 1;
+    if (argc == 1) { /* master */
+        status = networking.setup_master();
+        if (status == 0) { return 0; }
+    }
+    else if (argc == 2) { /* peer */
+        status = networking.setup_peer(argv[1]);
+        if (status == 0) { return 0; }
+    }
+    else {
+        std::cerr << "invalid number of arguments";
+        return 0;
     }
 
-    Playback playback(CHANNEL_COUNT, SAMPLE_RATE);
+    /* reconciles peer and local */
+    Controller controller;
 
     /* setup audio callback and output device */
+    Playback playback(CHANNEL_COUNT, SAMPLE_RATE);
     ma_device_config config = ma_device_config_init(ma_device_type_playback);
     config.playback.format   = SAMPLE_FORMAT;   // Set to ma_format_unknown to use the device's native format.
     config.playback.channels = CHANNEL_COUNT;               // Set to 0 to use the device's native channel count.
@@ -57,6 +62,12 @@ int main(int argc, char* argv[])
 
     /* decode and load every song into memory */
     ma_decoder_config decoder_config = ma_decoder_config_init(SAMPLE_FORMAT, CHANNEL_COUNT, SAMPLE_RATE);
+
+    const fs::path song_folder("./songs");
+    if (!fs::exists(song_folder) || !fs::is_directory(song_folder)) {
+        std::cerr << "invalid folder";
+        return 0;
+    }
 
     SongMap& song_samples_map = playback.get_song_samples_map();
     std::vector<std::string>& song_names_ = playback.get_song_names();
@@ -100,8 +111,28 @@ int main(int argc, char* argv[])
     /* main loop */
     ma_device_start(&device);    /* start audio callback */ 
 
+
+    struct pollfd pfds[2];
+    pfds[0].fd = STDIN_FILENO;
+    pfds[0].events = POLLIN;
+
+    pfds[1].fd = networking.get_socket_fd();
+    pfds[1].events = POLLIN;
+
     while (true) {
-        tui.get_key(playback);
+        int num_events = poll(pfds, 2, 33); /* 30 FPS time */
+        
+        while (tui.get_key(playback, controller) != -1) {} /* gets local input and processes it */
+
+        /* process peer input */
+        if (num_events > 0) {
+            if (pfds[1].revents & POLLIN) {
+
+            }
+        }
+
+        /* broadcast state */
+
         tui.redraw_ui(playback);
     }
 
