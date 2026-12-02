@@ -21,25 +21,17 @@ enum class Role {
 class Networking {
 private:
     int sockfd_ = -1;
-    Role role_ = Role::UNSET; /* 1 for master, 2 for peer */
-
-    int seq_no_ = 0;
-
-    struct sockaddr_in master_addr_{}; /* ipv4 only */
-    socklen_t master_addr_len_ = 0;
-
-    std::vector<struct sockaddr_in> peer_addrs_{}; 
-    std::vector<socklen_t> peer_addrs_len_{};
 
 public: 
-    int setup_master();
-    int setup_peer(const char* node);
+    int setup_master(Controller& controller);
+    int setup_peer(Controller& controller, const char* node);
     int get_socket_fd();
-    Role get_role();
+    // Role get_role();
 
     int peer_connecting(Controller& controller, Playback& playback); 
     void decode_packet(Packet* p, const char* buf, size_t buf_size); 
     int get_packet(Packet* p, sockaddr_in* sender) ;
     int send_packet(Packet* p, sockaddr_in* receiver);
-    void set_role(Role r);
+
+    // void set_role(Role r);
 };

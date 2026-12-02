@@ -10,13 +10,20 @@ but it (hopefully) works!
 */
 
 
+/* first 3 are only used by peer,
+ * next 3 are only used by master and pair with peer's messages
+ * broadcast is only used by master and send to every peer
+ */
 enum struct PacketType : uint32_t {
     HELLO, 
-    WELCOME, 
     PING, 
-    PONG, 
     INTENT,
-    BROADCAST
+
+    WELCOME, 
+    PONG, 
+    REPLY, 
+
+    BROADCAST,
 };
 
 
@@ -25,7 +32,7 @@ struct Packet {
     std::array<uint8_t, 8> magic_word_ = {'d', 'j', 'd', 'j', 'd', 'j', 'd', 'j'};
 
     PacketType packet_type_;
-    uint32_t seq_no_;
+    uint32_t seqno_;
 
     int64_t cur_grid_value_;
 

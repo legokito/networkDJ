@@ -8,23 +8,14 @@
  * but I'm sticking with it since I'm in too deep. 
  */
 
-/* IMPORTANT: MESSAGE TYPES. 1-byte string to start payload
- * "H": HELLO
- * "W": WELCOME
- * "P": PING
- * "I": INTENT
- */
-
 /*
 constructor and destructor (which closes socket)
 */
 
-constexpr std::array<uint8_t, 8> magic_word = {'d', 'j', 'd', 'j', 'd', 'j', 'd', 'j'};
 constexpr const char* port_num = "6767";
 
-
-int Networking::setup_master() {
-    role_ = Role::MASTER;
+int Networking::setup_master(Controller& controller) {
+    controller.set_role(Role::MASTER);
 
     /* convert hostname and service into socket usable struct */
     int status;
@@ -71,8 +62,8 @@ sequence to set up initial state before main loop runs.
 
 
 */
-int Networking::setup_peer(const char* node) {
-    role_ = Role::PEER;
+int Networking::setup_peer(Controller& controller, const char* node) {
+    controller.set_role(Role::PEER);
 
     int status;
     struct addrinfo hints;
@@ -95,8 +86,11 @@ int Networking::setup_peer(const char* node) {
         freeaddrinfo(servinfo); return 0;
     }
 
-    master_addr_len_ = servinfo->ai_addrlen;
-    memcpy(&master_addr_, servinfo->ai_addr, master_addr_len_);
+    socklen_t master_addr_len = controller.get_master_addr_len();
+    struct sockaddr_in master_addr = controller.get_master_addr(); /* ipv4 only */
+
+    master_addr_len = servinfo->ai_addrlen;
+    memcpy(&master_addr, servinfo->ai_addr, master_addr_len);
 
     freeaddrinfo(servinfo);
     return 1;
@@ -106,9 +100,6 @@ int Networking::get_socket_fd() {
     return sockfd_;
 }
 
-Role Networking::get_role() {
-    return role_;
-}
 
 /*
 establish connection
@@ -123,12 +114,14 @@ int Networking::peer_connecting(Controller& controller, Playback& playback) {
     /* HELLO initiation */
     Packet hello_packet;
     hello_packet.packet_type_ = PacketType::HELLO;
-    hello_packet.seq_no_ = seq_no_++;
+    hello_packet.seqno_ = controller.get_seqno();
+    controller.update_seqno();
 
     Packet welcome_packet;
 
     for (int i = 0; i < max_attempts; i++) {
-        send_packet(&hello_packet, &master_addr_);
+        struct sockaddr_in master_addr = controller.get_master_addr();
+        send_packet(&hello_packet, &master_addr);
 
         int num_replies = poll(pfds, 1, 500);
 
@@ -178,8 +171,4 @@ int Networking::send_packet(Packet* p, sockaddr_in* receiver) {
         return 0;
     }
     return 1;
-}
-
-void Networking::set_role(Role r) {
-    role_ = r;
 }

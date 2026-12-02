@@ -35,10 +35,10 @@ int main(int argc, char* argv[])
     /* determine role */
     int status = 1;
     if (argc == 1) { /* master */
-        status = networking.setup_master();
+        status = networking.setup_master(controller);
     }
     else if (argc == 2) { /* peer */
-        status = networking.setup_peer(argv[1]);
+        status = networking.setup_peer(controller, argv[1]);
     }
     else {
         std::cerr << "invalid number of arguments";
@@ -96,7 +96,7 @@ int main(int argc, char* argv[])
         std::string song_name = song.path().filename().string();
 
         /* only master will fill out its own vector. peer will receive it in welcome */
-        if (networking.get_role() == Role::MASTER) {
+        if (controller.get_role() == Role::MASTER) {
             song_names_.push_back(song_name); 
         }
 
@@ -117,7 +117,7 @@ int main(int argc, char* argv[])
     /*
     let peer connect to master before entering main loop
     */
-    if (networking.get_role() == Role::PEER) {
+    if (controller.get_role() == Role::PEER) {
         networking.peer_connecting(controller, playback);
     }
 
