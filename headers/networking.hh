@@ -1,5 +1,9 @@
 #pragma once
 
+#include <vector>
+#include "headers/packet.hh"
+#include "headers/playback.hh"
+
 /* googled and included basic networking headers for most functions */
 #include <sys/types.h>   // Basic system data types (best practice for older POSIX compatibility)
 #include <sys/socket.h>  // socket(), bind(), sendto(), recvfrom(), SOCK_DGRAM, AF_INET/AF_INET6
@@ -7,6 +11,8 @@
 #include <arpa/inet.h>   // htons(), ntohs(), inet_pton(), inet_ntop() (also pulls in <netinet/in.h>)
 #include <poll.h>           
 #include <unistd.h>      // close()
+
+class Controller;
 
 enum class Role {
     UNSET, MASTER, PEER
@@ -30,4 +36,10 @@ public:
     int setup_peer(const char* node);
     int get_socket_fd();
     Role get_role();
+
+    int peer_connecting(Controller& controller, Playback& playback); 
+    void decode_packet(Packet* p, const char* buf, size_t buf_size); 
+    int get_packet(Packet* p, sockaddr_in* sender) ;
+    int send_packet(Packet* p, sockaddr_in* receiver);
+    void set_role(Role r);
 };

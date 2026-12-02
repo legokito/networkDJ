@@ -23,9 +23,8 @@ int Controller::generate_reply(Packet& p, sockaddr_in& sender, Networking& netwo
 
 
 int Controller::process_action(Playback& playback, Action action) {
-
     if (action.type_ == ActionType::None) {
-        return;
+        return 0;
     }        
 
     int deck_num;
@@ -44,4 +43,8 @@ int Controller::process_action(Playback& playback, Action action) {
     else if (action.type_ == ActionType::UPDATE_VOLUME) {
         playback.get_deck(deck_num).update_volume(action.volume_change_);
     }
+    else {
+        return 0; 
+    }
+    return 1;
 }

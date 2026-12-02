@@ -35,16 +35,20 @@ int main(int argc, char* argv[])
     /* determine role */
     int status = 1;
     if (argc == 1) { /* master */
-        networking.setup_master(Role::MASTER);
+        status = networking.setup_master();
     }
     else if (argc == 2) { /* peer */
-        networking.setup_peer(argv[1]);
+        status = networking.setup_peer(argv[1]);
     }
     else {
         std::cerr << "invalid number of arguments";
         return 0;
     }
 
+    if (status == 0) {
+        std::cerr << "error in setting up networking";
+        return 0;
+    }
 
     /* setup audio callback and output device */
     ma_device_config config = ma_device_config_init(ma_device_type_playback);

@@ -1,6 +1,7 @@
 #include "headers/networking.hh"
-#include "headers/packet.hh"
+#include "headers/controller.hh"
 #include <chrono>
+#include <algorithm>
 
 /* note: in my setup, any function (written by me in this class) returning 0 is BAD. 
  * I have come to realize that this isn't typical for netwokring code
@@ -113,8 +114,6 @@ Role Networking::get_role() {
 establish connection
 */
 int Networking::peer_connecting(Controller& controller, Playback& playback) {
-    assert(role_ == Role::PEER);
-
     struct pollfd pfds[1];
     pfds[0].fd = sockfd_;
     pfds[0].events = POLLIN;
@@ -129,13 +128,13 @@ int Networking::peer_connecting(Controller& controller, Playback& playback) {
     Packet welcome_packet;
 
     for (int i = 0; i < max_attempts; i++) {
-        send_packet(&hello_packet);
+        send_packet(&hello_packet, &master_addr_);
 
         int num_replies = poll(pfds, 1, 500);
 
         /* receive WELCOME */
         if (num_replies > 0) {
-            int err_check = controller.process_peer_input(playback, this);
+            int err_check = controller.process_peer_input(playback, *this);
             if (err_check == 0) {
                 return 0;
             }
@@ -146,15 +145,15 @@ int Networking::peer_connecting(Controller& controller, Playback& playback) {
     return 0;
 }
 
-void Networking::decode_packet(Packet* p, const char* buf, int buf_size) {
-    buf_size = min(buf_size, sizeof(Packet));
+void Networking::decode_packet(Packet* p, const char* buf, size_t buf_size) {
+    buf_size = std::min(buf_size, sizeof(Packet));
     memcpy(p, buf, buf_size);
 }
 
 /* maybe it should also give us the 'from' field */
 int Networking::get_packet(Packet* p, sockaddr_in* sender) {
     /* receiving buffer */
-    int buf_size = 1500;
+    const size_t buf_size = 1500;
     std::array<std::byte, buf_size> buf;
 
     socklen_t from_len = sizeof(sockaddr_in);
@@ -164,7 +163,7 @@ int Networking::get_packet(Packet* p, sockaddr_in* sender) {
 
     if (bytes_rec > 0) {
         const char* casted_buf = reinterpret_cast<const char*>(buf.data());
-        decode_packet(&p, casted_buf, bytes_rec);
+        decode_packet(p, casted_buf, bytes_rec);
         return 1;
     }
 
@@ -172,7 +171,7 @@ int Networking::get_packet(Packet* p, sockaddr_in* sender) {
 }
 
 int Networking::send_packet(Packet* p, sockaddr_in* receiver) {
-    int sto = sendto(sockfd_, p, p->size(), 0, 
+    int sto = sendto(sockfd_, p, sizeof(Packet), 0, 
         reinterpret_cast<sockaddr*>(receiver), sizeof(sockaddr_in));
     if (sto == -1) {
         fprintf(stderr, "error sending packet from PEER to MASTER");
