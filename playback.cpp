@@ -40,7 +40,7 @@ void Playback::process_output(float* output, ma_uint32 frameCount) {
         std::vector<float>& vec = song_samples_map_[song_name];
         int64_t song_size = vec.size();
 
-        float volume = decks_[deck].get_volume();
+        int64_t volume = decks_[deck].get_volume();
         int64_t local_anchor = decks_[deck].get_local_anchor();
         int64_t grid_anchor = decks_[deck].get_grid_anchor();
 
@@ -58,8 +58,8 @@ void Playback::process_output(float* output, ma_uint32 frameCount) {
                 break;
             }
 
-            (output)[i] += vec[actual_local_position * CHANNEL_COUNT_ + i] * volume; /* have function to do the dsp */       
-            (output)[i+1] += vec[actual_local_position * CHANNEL_COUNT_ + i + 1] * volume;
+            (output)[i] += vec[actual_local_position * CHANNEL_COUNT_ + i] * (volume / 10.0); /* have function to do the dsp */       
+            (output)[i+1] += vec[actual_local_position * CHANNEL_COUNT_ + i + 1] * (volume / 10.0);
         }
 
     }

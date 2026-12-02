@@ -27,27 +27,26 @@ void data_callback(ma_device* pDevice, void* pOutput, const void* pInput, ma_uin
 
 int main(int argc, char* argv[])
 {
-    /* determine role */
+    Tui tui;
     Networking networking;
+    Controller controller;
+    Playback playback(CHANNEL_COUNT, SAMPLE_RATE);
+
+    /* determine role */
     int status = 1;
     if (argc == 1) { /* master */
-        status = networking.setup_master();
-        if (status == 0) { return 0; }
+        networking.setup_master(Role::MASTER);
     }
     else if (argc == 2) { /* peer */
-        status = networking.setup_peer(argv[1]);
-        if (status == 0) { return 0; }
+        networking.setup_peer(argv[1]);
     }
     else {
         std::cerr << "invalid number of arguments";
         return 0;
     }
 
-    /* reconciles peer and local */
-    Controller controller;
 
     /* setup audio callback and output device */
-    Playback playback(CHANNEL_COUNT, SAMPLE_RATE);
     ma_device_config config = ma_device_config_init(ma_device_type_playback);
     config.playback.format   = SAMPLE_FORMAT;   // Set to ma_format_unknown to use the device's native format.
     config.playback.channels = CHANNEL_COUNT;               // Set to 0 to use the device's native channel count.
@@ -91,7 +90,12 @@ int main(int argc, char* argv[])
         }
 
         std::string song_name = song.path().filename().string();
-        song_names_.push_back(song_name); 
+
+        /* only master will fill out its own vector. peer will receive it in welcome */
+        if (networking.get_role() == Role::MASTER) {
+            song_names_.push_back(song_name); 
+        }
+
         song_samples_map[song_name].resize(total_frames * CHANNEL_COUNT);
 
         ma_uint64 frames_read;
@@ -105,8 +109,13 @@ int main(int argc, char* argv[])
         ma_decoder_uninit(&decoder);
     }
 
-    /* ncurses tui setup */
-    Tui tui;
+
+    /*
+    let peer connect to master before entering main loop
+    */
+    if (networking.get_role() == Role::PEER) {
+        networking.peer_connecting(controller, playback);
+    }
 
     /* main loop */
     ma_device_start(&device);    /* start audio callback */ 
@@ -122,12 +131,15 @@ int main(int argc, char* argv[])
     while (true) {
         int num_events = poll(pfds, 2, 33); /* 30 FPS time */
         
-        while (tui.get_key(playback, controller) != -1) {} /* gets local input and processes it */
+        /* gets local input and processes it */
+        while (tui.get_key(playback, controller) != -1) {
+            // should send a 'on change' message broadcast/intent
+        } 
 
         /* process peer input */
         if (num_events > 0) {
             if (pfds[1].revents & POLLIN) {
-
+                controller.process_peer_input(playback, networking);
             }
         }
 

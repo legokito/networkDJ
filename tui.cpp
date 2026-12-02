@@ -1,4 +1,5 @@
 #include "headers/tui.hh"
+#include "headers/action.hh"
 #include <algorithm>
 
 #define LEFT_DECK 0
@@ -97,7 +98,7 @@ void Tui::draw_deck(WINDOW *win, int deck_index, const Playback& playback) {
         mvwprintw(win, row - 8, 2, "reset track: k");
         mvwprintw(win, row - 7, 2, "play/pause:  m");
     }
-    mvwprintw(win, 5, 2, "cur volume:  %.1f", deck.get_volume());
+    mvwprintw(win, 5, 2, "cur volume:  %.1d", deck.get_volume());
 
     if (deck.is_playing()) {
         mvwprintw(win, row - 5, 2, "is playing: %s", "ya");
@@ -107,7 +108,7 @@ void Tui::draw_deck(WINDOW *win, int deck_index, const Playback& playback) {
     }
 }
 
-int Tui::get_key(Playback& playback) {
+int Tui::get_key(Playback& playback, Controller& controller) {
 
     int ch = getch(); 
     if (ch == ERR) {
@@ -151,46 +152,80 @@ int Tui::get_key(Playback& playback) {
             selected_song_index_++;
         }
     }
-    else if (ch == KEY_LEFT) {
-        int size = playback.get_song_names().size();
-        if (size > 0) {
-            playback.get_deck(0).set_song_index(selected_song_index_); 
+    else {
+        Action action;
+        // int size = playback.get_song_names().size();
+
+        if (ch == KEY_LEFT || ch == 'z' || ch == 'a' || ch == 'd' || ch == 'c') {
+            action.deck_ = ActionDeck::LEFT;
         }
-    }
-    else if (ch == KEY_RIGHT) {
-        int size = playback.get_song_names().size();
-        if (size > 0) {
-            playback.get_deck(1).set_song_index(selected_song_index_); 
+        else if (ch == KEY_RIGHT || ch == 'm' || ch == 'k' || ch == 'h' || ch == 'b') {
+            action.deck_ = ActionDeck::RIGHT;
         }
-    }
-    
-    /* left deck */
-    else if (ch == 'z') {
-        playback.get_deck(0).play_pause(playback);
-    }
-    else if (ch == 'a') {
-        playback.get_deck(0).reset();
-    }
-    else if (ch == 'd') {
-        playback.get_deck(0).update_volume(0.1);
-    }
-    else if (ch == 'c') {
-        playback.get_deck(0).update_volume(-0.1);
+
+        if (ch == KEY_LEFT || ch == KEY_RIGHT) {
+            action.type_ = ActionType::LOAD_DECK;
+            action.selected_song_index_ = selected_song_index_;
+        }
+        else if (ch == 'z' || ch == 'm') {
+            action.type_ = ActionType::PLAY_PAUSE;
+        }
+        else if (ch == 'a' || ch == 'k') {
+            action.type_ = ActionType::RESET;
+        }
+        else if (ch == 'd' || ch == 'h') {
+            action.type_ = ActionType::UPDATE_VOLUME;
+            action.volume_change_ = 1;
+        }
+        else if (ch == 'c' || ch == 'b') {
+            action.type_ = ActionType::UPDATE_VOLUME;
+            action.volume_change_ = -1;
+        }
+
+        controller.process_action(playback, action);
     }
 
-    /* right deck */
-    else if (ch == 'm') {
-        playback.get_deck(1).play_pause(playback);
-    }
-    else if (ch == 'k') {
-        playback.get_deck(1).reset();
-    }
-    else if (ch == 'h') {
-        playback.get_deck(1).update_volume(0.1);
-    }
-    else if (ch == 'b') {
-        playback.get_deck(1).update_volume(-0.1);
-    }
+
+    // else if (ch == KEY_LEFT) {
+    //     int size = playback.get_song_names().size();
+    //     if (size > 0) {
+    //         playback.get_deck(0).set_song_index(selected_song_index_); 
+    //     }
+    // }
+    // else if (ch == KEY_RIGHT) {
+    //     int size = playback.get_song_names().size();
+    //     if (size > 0) {
+    //         playback.get_deck(1).set_song_index(selected_song_index_); 
+    //     }
+    // }
+    
+    // /* left deck */
+    // else if (ch == 'z') {
+    //     playback.get_deck(0).play_pause(playback);
+    // }
+    // else if (ch == 'a') {
+    //     playback.get_deck(0).reset();
+    // }
+    // else if (ch == 'd') {
+    //     playback.get_deck(0).update_volume(0.1);
+    // }
+    // else if (ch == 'c') {
+    //     playback.get_deck(0).update_volume(-0.1);
+    // }
+
+    // /* right deck */
+    // else if (ch == 'm') {
+    //     playback.get_deck(1).play_pause(playback);
+    // }
+    // else if (ch == 'k') {
+    //     playback.get_deck(1).reset();
+    // }
+    // else if (ch == 'h') {
+    //     playback.get_deck(1).update_volume(0.1);
+    // }
+    // else if (ch == 'b') {
+    //     playback.get_deck(1).update_volume(-0.1);
+    // }
 
 }
 

@@ -15,7 +15,7 @@ void Deck::play_pause(Playback& playback) {
     /* use grid to resolve where the anchors should go */
     Grid& grid = playback.get_grid();
     int sample_rate = playback.get_sample_rate();
-    // int channel_count = playback.get_channel_count();
+    // int64_t channel_count = playback.get_channel_count(); 
     int bpm = grid.get_BPM();
 
     int64_t beat_frame_len = (sample_rate * 60) / bpm;
@@ -43,24 +43,24 @@ void Deck::reset() {
     grid_anchor_ = -1;
 }
 
-void Deck::set_volume(float val){
-    volume_ = std::clamp(val, 0.0f, 1.0f);
+void Deck::set_volume(int64_t val){
+    volume_ = std::clamp<int64_t>(val, 0, 10);
 }
 
-void Deck::update_volume(float delta) {
+void Deck::update_volume(int64_t delta) {
     this->set_volume(volume_ + delta);
 }
 
-const float Deck::get_volume() const {
+const int64_t Deck::get_volume() const {
     return volume_;
 }
 
-void Deck::set_song_index(int song_index) {
+void Deck::set_song_index(int64_t song_index) {
     song_index_ = song_index;
     reset();
 }
 
-const int Deck::get_song_index() const {
+const int64_t Deck::get_song_index() const {
     return song_index_;
 }
 

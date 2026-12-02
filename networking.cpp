@@ -1,11 +1,11 @@
 #include "headers/networking.hh"
+#include "headers/packet.hh"
 #include <chrono>
 
 /* note: in my setup, any function (written by me in this class) returning 0 is BAD. 
  * I have come to realize that this isn't typical for netwokring code
  * but I'm sticking with it since I'm in too deep. 
  */
-
 
 /* IMPORTANT: MESSAGE TYPES. 1-byte string to start payload
  * "H": HELLO
@@ -14,18 +14,13 @@
  * "I": INTENT
  */
 
-
-
-
-
-
-
 /*
 constructor and destructor (which closes socket)
-
 */
 
-constexpr const char *port_num = "6767";
+constexpr std::array<uint8_t, 8> magic_word = {'d', 'j', 'd', 'j', 'd', 'j', 'd', 'j'};
+constexpr const char* port_num = "6767";
+
 
 int Networking::setup_master() {
     role_ = Role::MASTER;
@@ -68,6 +63,13 @@ int Networking::setup_master() {
     return 1;
 }
 
+
+/*
+sets up the peer basics and completes the HELLO and WELCOME 
+sequence to set up initial state before main loop runs.
+
+
+*/
 int Networking::setup_peer(const char* node) {
     role_ = Role::PEER;
 
@@ -96,58 +98,89 @@ int Networking::setup_peer(const char* node) {
     memcpy(&master_addr_, servinfo->ai_addr, master_addr_len_);
 
     freeaddrinfo(servinfo);
+    return 1;
+}
 
-    /* we block here to establish a connection with the master. if master
-     * doesn't exist, we trigger a timeout to return error. 
-     * 
-     * the connection involves sending HELLO segments and receiving WELCOME 
-     * segments.
-     */
+int Networking::get_socket_fd() {
+    return sockfd_;
+}
+
+Role Networking::get_role() {
+    return role_;
+}
+
+/*
+establish connection
+*/
+int Networking::peer_connecting(Controller& controller, Playback& playback) {
+    assert(role_ == Role::PEER);
 
     struct pollfd pfds[1];
     pfds[0].fd = sockfd_;
     pfds[0].events = POLLIN;
 
     int max_attempts = 8;
-    std::string msg = "H"; /* HELLO */
-    std::array<std::byte, 1500> buf;
 
-    struct sockaddr from;
-    socklen_t from_len;
+    /* HELLO initiation */
+    Packet hello_packet;
+    hello_packet.packet_type_ = PacketType::HELLO;
+    hello_packet.seq_no_ = seq_no_++;
 
-    for (int i = 0; i < max_attempts; i++) { 
-        int sto = sendto(sockfd_, msg.data(), msg.size(), 0, 
-            reinterpret_cast<sockaddr*>(&master_addr_), master_addr_len_);
-        if (sto == -1) {
-            fprintf(stderr, "error sending HELLO");
-        }
+    Packet welcome_packet;
 
-        int num_events = poll(pfds, 1, 500);
-        if (num_events == -1) {
-            fprintf(stderr, "error in peer polling");
-        }
-        else if (num_events != 0) {
-            int bytes_rec = recvfrom(sockfd_, buf.data(), buf.size(), 0, &from, &from_len);
+    for (int i = 0; i < max_attempts; i++) {
+        send_packet(&hello_packet);
 
-            if (bytes_rec > 0 &&
-                from.sin_addr.s_addr == master_addr_.sin_addr.s_addr && 
-                from.sin_port == master_addr_.sin_port) {
+        int num_replies = poll(pfds, 1, 500);
 
-                std::string_view packet(reinterpret_cast<const char*>(buf.data()), 
-                    static_cast<size_t>(bytes_rec));
-                
-                if (packet.starts_with("W")) { /* WELCOME */
-                    // maybe get playback as a parameter to set it up with basics 
-                    return 1;
-                }
+        /* receive WELCOME */
+        if (num_replies > 0) {
+            int err_check = controller.process_peer_input(playback, this);
+            if (err_check == 0) {
+                return 0;
             }
-            continue;
+            return 1;
         }
     }
 
     return 0;
 }
 
-int Networking::get_socket_fd() {
-    return sockfd_;
+void Networking::decode_packet(Packet* p, const char* buf, int buf_size) {
+    buf_size = min(buf_size, sizeof(Packet));
+    memcpy(p, buf, buf_size);
+}
+
+/* maybe it should also give us the 'from' field */
+int Networking::get_packet(Packet* p, sockaddr_in* sender) {
+    /* receiving buffer */
+    int buf_size = 1500;
+    std::array<std::byte, buf_size> buf;
+
+    socklen_t from_len = sizeof(sockaddr_in);
+
+    int bytes_rec = recvfrom(sockfd_, buf.data(), buf_size, 0, 
+        reinterpret_cast<sockaddr*>(sender), &from_len);
+
+    if (bytes_rec > 0) {
+        const char* casted_buf = reinterpret_cast<const char*>(buf.data());
+        decode_packet(&p, casted_buf, bytes_rec);
+        return 1;
+    }
+
+    return 0;
+}
+
+int Networking::send_packet(Packet* p, sockaddr_in* receiver) {
+    int sto = sendto(sockfd_, p, p->size(), 0, 
+        reinterpret_cast<sockaddr*>(receiver), sizeof(sockaddr_in));
+    if (sto == -1) {
+        fprintf(stderr, "error sending packet from PEER to MASTER");
+        return 0;
+    }
+    return 1;
+}
+
+void Networking::set_role(Role r) {
+    role_ = r;
 }
