@@ -22,15 +22,6 @@ int Controller::process_peer_input(Playback& playback, Networking& networking) {
 }
 
 int Controller::generate_action(Packet& p, sockaddr_in& sender, Playback& playback, Networking& networking) {
-    if (p.packet_type_ == PacketType::INTENT || 
-        p.packet_type_ == PacketType::REPLY ||
-        p.packet_type_ == PacketType::BROADCAST
-    ) {
-        // make actions 
-        // process action
-        
-    }
-
     /* 
     master stores new peer as an official one in its vector 
     */
@@ -74,10 +65,15 @@ int Controller::generate_action(Packet& p, sockaddr_in& sender, Playback& playba
         return 1;
     }
 
-    else if (p.packet_type_ == PacketType::BROADCAST) {
+    else if (p.packet_type_ == PacketType::BROADCAST || p.packet_type_ == PacketType::INTENT) {
         playback.get_deck(0).update_deck(p.volume_left_, p.local_anchor_left_, p.grid_anchor_left_, p.song_index_left_);
         playback.get_deck(1).update_deck(p.volume_right_, p.local_anchor_right_, p.grid_anchor_right_, p.song_index_right_);
     }
+
+    // else if (p.packet_type_ == PacketType::INTENT) {
+    //     playback.get_deck(0).update_deck(p.volume_left_, p.local_anchor_left_, p.grid_anchor_left_, p.song_index_left_);
+    //     playback.get_deck(1).update_deck(p.volume_right_, p.local_anchor_right_, p.grid_anchor_right_, p.song_index_right_);
+    // }
 
     return 1;
 }
@@ -167,6 +163,7 @@ int Controller::process_action(Playback& playback, Action action) {
     else {
         return 0; 
     }
+    is_changed = true;
     return 1;
 }
 
@@ -198,9 +195,14 @@ void Controller::update_seqno(uint32_t amt) {
 /* timer based broadcasting */
 void Controller::tick(Playback& playback, Networking& networking) {
     auto now_chrono = std::chrono::steady_clock::now();
-    if (now_chrono - last_broadcast_ > std::chrono::milliseconds(300)) {
+    if (is_changed || (now_chrono - last_broadcast_ > std::chrono::milliseconds(300) && role_ == Role::MASTER)) {
         Packet p;
-        p.packet_type_ = PacketType::BROADCAST;
+        if (role_ == Role::MASTER) {
+            p.packet_type_ = PacketType::BROADCAST;
+        }
+        else {
+            p.packet_type_ = PacketType::INTENT;
+        }
         p.seqno_ = seqno_++;
 
         p.cur_grid_value_ = playback.get_grid().get_total_frame_counter();
@@ -217,9 +219,17 @@ void Controller::tick(Playback& playback, Networking& networking) {
         p.grid_anchor_right_ = r.get_grid_anchor();
         p.song_index_right_ = r.get_song_index();
 
-        for (struct sockaddr_in& peer : peer_addrs_) {
-            networking.send_packet(&p, &peer);
+        if (role_ == Role::MASTER) {
+            for (struct sockaddr_in& peer : peer_addrs_) {
+                networking.send_packet(&p, &peer);
+            }
         }
+        else {
+            networking.send_packet(&p, &master_addr_);
+        }
+
+        is_changed = false;
         last_broadcast_ = now_chrono;
     }
 }
+

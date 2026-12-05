@@ -22,6 +22,7 @@ private:
     int64_t min_rtt_ = 10000000; /*high unrealistic value*/
 
     std::chrono::steady_clock::time_point last_broadcast_;
+    bool is_changed = false;
 
 public:
     int process_peer_input(Playback& playback, Networking& networking); /* called from main */

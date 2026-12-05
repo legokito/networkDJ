@@ -151,7 +151,6 @@ int main(int argc, char* argv[])
         }
 
         /* broadcast state */
-
         controller.tick(playback, networking);
         tui.redraw_ui(playback);
     }
