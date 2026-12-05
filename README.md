@@ -12,7 +12,7 @@ The master broadcasts a tiny packet containing state information/meta-data. Each
 - playback quantized to local grid (for clean/smooth sounding mixes)
 - tracks must be 48 kHz WAV 
 - max 10 songs with avg file name sizes (networking byte size limit for syncing tracklists in 1 message)
-- linux and macOS only.  
+- macOS only.  
 
 ## Notes 
 - used miniaudio to process audio https://miniaud.io/docs/examples/simple_mixing.html was helpful
