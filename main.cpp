@@ -114,16 +114,18 @@ int main(int argc, char* argv[])
     }
 
 
+    
+
+    /* main loop */
+    ma_device_start(&device);    /* start audio callback */ 
+
     /*
     let peer connect to master before entering main loop
     */
     if (controller.get_role() == Role::PEER) {
         networking.peer_connecting(controller, playback);
+        networking.peer_ping_pong(controller, playback);
     }
-
-    /* main loop */
-    ma_device_start(&device);    /* start audio callback */ 
-
 
     struct pollfd pfds[2];
     pfds[0].fd = STDIN_FILENO;
@@ -131,6 +133,7 @@ int main(int argc, char* argv[])
 
     pfds[1].fd = networking.get_socket_fd();
     pfds[1].events = POLLIN;
+
 
     while (true) {
         int num_events = poll(pfds, 2, 33); /* 30 FPS time */
@@ -149,6 +152,7 @@ int main(int argc, char* argv[])
 
         /* broadcast state */
 
+        controller.tick(playback, networking);
         tui.redraw_ui(playback);
     }
 

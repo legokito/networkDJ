@@ -1,5 +1,6 @@
 #pragma once
 
+#include "headers/packet.hh"
 #include "third_party/miniaudio.h"
 #include <atomic>
 #include <string>
@@ -35,4 +36,6 @@ public:
 
     int64_t get_grid_anchor();
     int64_t get_local_anchor();
+
+    int64_t update_deck(int64_t v, int64_t l_a, int64_t g_a, int64_t s_i);
 };

@@ -1,15 +1,6 @@
 #pragma once
 
-/*
-
-probably extremely unsafe application level protocol
-for every type of message I have to send. 
-
-but it (hopefully) works!
-
-*/
-
-
+#include <array>
 /* first 3 are only used by peer,
  * next 3 are only used by master and pair with peer's messages
  * broadcast is only used by master and send to every peer
@@ -33,6 +24,9 @@ struct Packet {
 
     PacketType packet_type_;
     uint32_t seqno_;
+
+    int64_t ping_frame_;
+    int64_t pong_frame_;
 
     int64_t cur_grid_value_;
 

@@ -60,7 +60,26 @@ int Controller::generate_action(Packet& p, sockaddr_in& sender, Playback& playba
             }
         }
     }
+    
+    else if (p.packet_type_ == PacketType::PONG) {
+        int64_t cur_frame = playback.get_grid().get_total_frame_counter();
+        int64_t offset = p.pong_frame_ - ((cur_frame + p.ping_frame_) / 2);
 
+        int64_t rtt = cur_frame - p.ping_frame_;
+        if (rtt < min_rtt_) {
+            min_rtt_ = rtt;
+
+            playback.get_grid().set_frame_offset(offset);
+        }
+        return 1;
+    }
+
+    else if (p.packet_type_ == PacketType::BROADCAST) {
+        playback.get_deck(0).update_deck(p.volume_left_, p.local_anchor_left_, p.grid_anchor_left_, p.song_index_left_);
+        playback.get_deck(1).update_deck(p.volume_right_, p.local_anchor_right_, p.grid_anchor_right_, p.song_index_right_);
+    }
+
+    return 1;
 }
 
 int Controller::generate_reply(Packet& p, sockaddr_in& sender, Playback& playback, Networking& networking) {
@@ -100,6 +119,28 @@ int Controller::generate_reply(Packet& p, sockaddr_in& sender, Playback& playbac
     else if (p.packet_type_ == PacketType::WELCOME) {
     }
 
+    /*
+    ping
+    */
+    else if (p.packet_type_ == PacketType::PING) {
+        p_out.packet_type_ = PacketType::PONG;
+        p_out.ping_frame_ = p.ping_frame_;
+        p_out.pong_frame_ = playback.get_grid().get_total_frame_counter();
+        p_out.seqno_ = seqno_++;
+        networking.send_packet(&p_out, &sender);
+        return 1;
+    }
+
+    /*
+    do nothing
+    */
+    else if (p.packet_type_ == PacketType::PONG) {
+    }
+
+
+
+
+    return 1; 
 }
 
 int Controller::process_action(Playback& playback, Action action) {
@@ -137,7 +178,7 @@ struct sockaddr_in& Controller::get_master_addr() {
     return master_addr_;
 }
 
-int Controller::set_role(Role r) {
+void Controller::set_role(Role r) {
     role_ = r;
 }
 
@@ -149,6 +190,36 @@ uint32_t Controller::get_seqno() {
     return seqno_;
 }
 
-uint32_t Controller::update_seqno(uint32_t amt) {
+void Controller::update_seqno(uint32_t amt) {
     seqno_ += amt;
+
+}
+
+/* timer based broadcasting */
+void Controller::tick(Playback& playback, Networking& networking) {
+    auto now_chrono = std::chrono::steady_clock::now();
+    if (now_chrono - last_broadcast_ > std::chrono::milliseconds(300)) {
+        Packet p;
+        p.packet_type_ = PacketType::BROADCAST;
+        p.seqno_ = seqno_++;
+
+        p.cur_grid_value_ = playback.get_grid().get_total_frame_counter();
+
+        Deck& l = playback.get_deck(0);
+        p.volume_left_ = l.get_volume();
+        p.local_anchor_left_ = l.get_local_anchor();
+        p.grid_anchor_left_ = l.get_grid_anchor();
+        p.song_index_left_ = l.get_song_index();
+
+        Deck& r = playback.get_deck(1);
+        p.volume_right_ = r.get_volume();
+        p.local_anchor_right_ = r.get_local_anchor();
+        p.grid_anchor_right_ = r.get_grid_anchor();
+        p.song_index_right_ = r.get_song_index();
+
+        for (struct sockaddr_in& peer : peer_addrs_) {
+            networking.send_packet(&p, &peer);
+        }
+        last_broadcast_ = now_chrono;
+    }
 }

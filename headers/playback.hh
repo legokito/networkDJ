@@ -18,7 +18,9 @@ private:
     std::array<Deck, NUM_DECKS> decks_{}; /* initialized with 2 decks */
     SongMap song_samples_map_{};
     std::vector<std::string> song_names_{};
+
     Grid grid_;
+    // offset for peer defaulted to 0; ping pong
 
 public:
     Playback(int CHANNEL_COUNT, int SAMPLE_RATE);
@@ -39,4 +41,5 @@ public:
     const int get_sample_rate() const;
 
     Grid& get_grid(); 
+
 };

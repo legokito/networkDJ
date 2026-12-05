@@ -8,8 +8,14 @@
  * but I'm sticking with it since I'm in too deep. 
  */
 
+
+
+
 /*
-constructor and destructor (which closes socket)
+MUST DO;
+- constructor and destructor (which closes socket)
+
+
 */
 
 constexpr const char* port_num = "6767";
@@ -86,8 +92,8 @@ int Networking::setup_peer(Controller& controller, const char* node) {
         freeaddrinfo(servinfo); return 0;
     }
 
-    socklen_t master_addr_len = controller.get_master_addr_len();
-    struct sockaddr_in master_addr = controller.get_master_addr(); /* ipv4 only */
+    socklen_t& master_addr_len = controller.get_master_addr_len();
+    struct sockaddr_in& master_addr = controller.get_master_addr(); /* ipv4 only */
 
     master_addr_len = servinfo->ai_addrlen;
     memcpy(&master_addr, servinfo->ai_addr, master_addr_len);
@@ -138,12 +144,50 @@ int Networking::peer_connecting(Controller& controller, Playback& playback) {
     return 0;
 }
 
+
+int Networking::peer_ping_pong(Controller& controller, Playback& playback) {
+    struct pollfd pfds[1];
+    pfds[0].fd = sockfd_;
+    pfds[0].events = POLLIN;
+
+    int total_pongs = 100;
+
+    for (int i = 0; i < total_pongs; i++) {
+        Packet ping_packet;
+        ping_packet.packet_type_ = PacketType::PING;
+        ping_packet.ping_frame_ = playback.get_grid().get_total_frame_counter();
+        ping_packet.seqno_ = controller.get_seqno();
+        controller.update_seqno();
+
+        struct sockaddr_in master_addr = controller.get_master_addr();
+        send_packet(&ping_packet, &master_addr);
+
+        int num_replies = poll(pfds, 1, 500);
+
+        /* rec PONG */
+        if (num_replies > 0) {
+            int err_check = controller.process_peer_input(playback, *this);
+            if (err_check == 0) {
+                return 0;
+            }
+        }
+    }
+    return 1;
+}
+
 void Networking::decode_packet(Packet* p, const char* buf, size_t buf_size) {
     buf_size = std::min(buf_size, sizeof(Packet));
     memcpy(p, buf, buf_size);
 }
 
-/* maybe it should also give us the 'from' field */
+
+/*
+processes the raw struct which is in little endian format
+(since most x86 and arm processors are little endian)
+
+traditionally networking is supposed to use big endian but 
+I did this simple version for now.
+*/
 int Networking::get_packet(Packet* p, sockaddr_in* sender) {
     /* receiving buffer */
     const size_t buf_size = 1500;

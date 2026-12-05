@@ -29,6 +29,7 @@ public:
     // Role get_role();
 
     int peer_connecting(Controller& controller, Playback& playback); 
+    int peer_ping_pong(Controller& controller, Playback& playback); 
     void decode_packet(Packet* p, const char* buf, size_t buf_size); 
     int get_packet(Packet* p, sockaddr_in* sender) ;
     int send_packet(Packet* p, sockaddr_in* receiver);

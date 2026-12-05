@@ -15,6 +15,6 @@ The master broadcasts a tiny packet containing state information/meta-data. Each
 - macOS only.  
 
 ## Notes 
-- used miniaudio to process audio https://miniaud.io/docs/examples/simple_mixing.html was helpful
-- used ncurses for simple tui
-- used https://beej.us/guide/bgnet/pdf/bgnet_usl_c_2.pdf for re-learning how to write application level networking code. copied a good chunk from there to modify for my use cases. 
+- used miniaudio for audio callback (https://miniaud.io/docs/examples/simple_mixing.html was helpful)
+- used ncurses (default linux/mac lib) for simple tui
+- used https://beej.us/guide/bgnet/pdf/bgnet_usl_c_2.pdf as reference on how to write application level networking code.  

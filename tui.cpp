@@ -185,7 +185,7 @@ int Tui::get_key(Playback& playback, Controller& controller) {
         controller.process_action(playback, action);
     }
 
-
+    return 1;
     // else if (ch == KEY_LEFT) {
     //     int size = playback.get_song_names().size();
     //     if (size > 0) {

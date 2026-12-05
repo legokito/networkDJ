@@ -21,7 +21,6 @@ const std::vector<std::string>& Playback::get_song_names() const {
 
 void Playback::process_output(float* output, ma_uint32 frameCount) {
     /* play state checking and bounds checking - done */
-
     int64_t total_frames = grid_.get_total_frame_counter();
 
     for (int deck = 0; deck < NUM_DECKS; deck++) { 
@@ -49,7 +48,7 @@ void Playback::process_output(float* output, ma_uint32 frameCount) {
             continue;
         }
 
-        int64_t actual_local_position = total_frames - grid_anchor + local_anchor;
+        int64_t actual_local_position = total_frames - grid_anchor + local_anchor ;
 
         for (ma_uint32 i = 0; i < frameCount * CHANNEL_COUNT_; i += 2) {
             /* finished song */
